@@ -1,8 +1,10 @@
 ﻿import { Router } from "express";
-import authMiddleware from "../../shared/middleware/authMiddleware.js";
+import rolMiddleware, { ROLES } from "../../shared/middleware/rolMiddleware.js";
 import {
   publicarProducto,
   listarProductos,
+  listarProductosPublicados,
+  buscarProductosPublicados,
   obtenerProducto,
   editarProducto,
   eliminarProducto,
@@ -10,10 +12,40 @@ import {
 
 const router = Router();
 
-router.get("/", authMiddleware, listarProductos);
-router.get("/producto/:idProducto", authMiddleware, obtenerProducto);
-router.post("/producto", authMiddleware, publicarProducto);
-router.put("/producto/:idProducto", authMiddleware, editarProducto);
-router.delete("/producto/:idProducto", authMiddleware, eliminarProducto);
+router.get(
+  "/",
+  rolMiddleware(ROLES.ADMINISTRADOR, ROLES.CLIENTE),
+  listarProductos,
+);
+router.get(
+  "/publicados",
+  rolMiddleware(ROLES.CLIENTE),
+  listarProductosPublicados,
+);
+router.get(
+  "/publicados/buscar",
+  rolMiddleware(ROLES.CLIENTE),
+  buscarProductosPublicados,
+);
+router.get(
+  "/producto/:idProducto",
+  rolMiddleware(ROLES.ADMINISTRADOR, ROLES.CLIENTE),
+  obtenerProducto,
+);
+router.post(
+  "/producto",
+  rolMiddleware(ROLES.ADMINISTRADOR),
+  publicarProducto,
+);
+router.put(
+  "/producto/:idProducto",
+  rolMiddleware(ROLES.ADMINISTRADOR),
+  editarProducto,
+);
+router.delete(
+  "/producto/:idProducto",
+  rolMiddleware(ROLES.ADMINISTRADOR),
+  eliminarProducto,
+);
 
 export default router;

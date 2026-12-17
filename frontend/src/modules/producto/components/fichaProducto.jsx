@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useContext } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import InformacionGeneral from "./informacionGeneral";
 import TallasSelect from "./informacionTalla";
 import AccionesProducto from "./accionesProducto";
+import { NotificationContext } from "../../../shared/context/notificacioncontext";
 import {
   editarProducto,
   obtenerProducto,
@@ -36,6 +37,8 @@ function armarPayload(general, stock) {
 }
 
 export default function FichaProducto() {
+  const { showError, showSuccess } = useContext(NotificationContext);
+
   const { idProducto } = useParams();
   const navigate = useNavigate();
   const editando = Boolean(idProducto);
@@ -59,6 +62,7 @@ export default function FichaProducto() {
     async function cargar() {
       setCargando(true);
       setError("");
+
       try {
         const producto = await obtenerProducto(idProducto);
         if (cancelado) return;
@@ -71,6 +75,7 @@ export default function FichaProducto() {
           idCategoria: producto.idCategoria ?? null,
           idMarca: producto.idMarca ?? null,
         });
+
         setStock(
           Object.fromEntries(
             (producto.tallas ?? []).map(({ idTalla, stock: unidades }) => [
@@ -87,6 +92,7 @@ export default function FichaProducto() {
     }
 
     cargar();
+
     return () => {
       cancelado = true;
     };
@@ -101,13 +107,15 @@ export default function FichaProducto() {
 
       if (editando) {
         await editarProducto(idProducto, producto);
+        showSuccess("¡Producto actualizado con éxito!");
       } else {
         await publicarProducto(producto);
+        showSuccess("¡Producto publicado con éxito!");
       }
 
       navigate("/panel/gestion-productos");
     } catch (err) {
-      setError(err.message);
+      showError(err.message);
     } finally {
       setGuardando(false);
     }
@@ -119,6 +127,7 @@ export default function FichaProducto() {
         <h3 className="text-sm font-semibold text-slate-900">
           Ficha de producto
         </h3>
+
         <span className="text-xs text-slate-500">
           {editando ? `Referencia NX-${idProducto}` : "Nuevo producto"}
         </span>
@@ -133,14 +142,14 @@ export default function FichaProducto() {
         </div>
       )}
 
-      {error && (
-        <p className="px-6 pb-2 text-sm text-red-600">{error}</p>
-      )}
+      {error && <p className="px-6 pb-2 text-sm text-red-600">{error}</p>}
 
       <footer className="flex items-center justify-between border-t border-slate-200 px-6 py-4">
         <span className="text-xs text-slate-500">
-          Completa los datos para {editando ? "guardar" : "publicar"} el producto
+          Completa los datos para {editando ? "guardar" : "publicar"} el
+          producto
         </span>
+
         <AccionesProducto
           onPublicar={handlePublicar}
           guardando={guardando || cargando}

@@ -1,24 +1,25 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useContext } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { eliminarProducto, listarProductos } from "../services/authProducto";
+import { NotificationContext } from "../../../shared/context/notificacioncontext";
 
 export default function Gestionproducto() {
   const navigate = useNavigate();
+  const { showError, showConfirm } = useContext(NotificationContext);
+
   const [productos, setProductos] = useState([]);
   const [busqueda, setBusqueda] = useState("");
   const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState("");
   const [eliminandoId, setEliminandoId] = useState(null);
 
   async function cargarProductos() {
     setCargando(true);
-    setError("");
     try {
       const lista = await listarProductos();
       setProductos(lista);
     } catch (err) {
-      setError(err.message);
+      showError(err.message);
     } finally {
       setCargando(false);
     }
@@ -32,30 +33,28 @@ export default function Gestionproducto() {
     const termino = busqueda.trim().toLowerCase();
     if (!termino) return productos;
     return productos.filter((producto) => {
-      const texto = `${producto.nombre} ${producto.categoria ?? ""} ${producto.marca ?? ""}`.toLowerCase();
+      const texto =
+        `${producto.nombre} ${producto.categoria ?? ""} ${producto.marca ?? ""}`.toLowerCase();
       return texto.includes(termino);
     });
   }, [busqueda, productos]);
 
-  const handleEliminar = async (producto) => {
-    const confirmar = window.confirm(
-      `¿Eliminar "${producto.nombre}"? Esta acción no se puede deshacer.`,
-    );
-    if (!confirmar) return;
-
-    setEliminandoId(producto.idProducto);
-    setError("");
-    try {
-      await eliminarProducto(producto.idProducto);
-      setProductos((actuales) =>
-        actuales.filter((item) => item.idProducto !== producto.idProducto),
-      );
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setEliminandoId(null);
-    }
+  const handleEliminar = (producto) => {
+    showConfirm("¿Desea eliminar el producto?", async () => {
+      setEliminandoId(producto.idProducto);
+      try {
+        await eliminarProducto(producto.idProducto);
+        setProductos((actuales) =>
+          actuales.filter((item) => item.idProducto !== producto.idProducto),
+        );
+      } catch (err) {
+        showError(err.message);
+      } finally {
+        setEliminandoId(null);
+      }
+    });
   };
+    
 
   return (
     <div className="flex flex-col">
@@ -94,12 +93,10 @@ export default function Gestionproducto() {
           </label>
         </div>
 
-        {error && (
-          <p className="px-4 py-3 text-sm text-red-600">{error}</p>
-        )}
-
         {cargando ? (
-          <p className="px-4 py-8 text-sm text-slate-500">Cargando productos...</p>
+          <p className="px-4 py-8 text-sm text-slate-500">
+            Cargando productos...
+          </p>
         ) : filtrados.length === 0 ? (
           <p className="px-4 py-8 text-sm text-slate-500">
             No hay productos publicados todavía.

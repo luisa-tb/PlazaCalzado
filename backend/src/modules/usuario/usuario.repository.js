@@ -1,6 +1,6 @@
 import pool from "../../shared/config/database.js";
 
-export async function crearAdministrador(datos) {
+export async function crearUsuario(datos) {
   const sql = `
         INSERT INTO Usuario (
             nombre,
@@ -38,6 +38,6 @@ export async function buscarPorEmail(email) {
 }
 
 export default {
-  crearAdministrador,
+  crearUsuario,
   buscarPorEmail,
 };

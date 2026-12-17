@@ -2,9 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import AppError from "../errors/apperrors.js";
 
 const ALGORITMO = "HS256";
-const EXPIRACION_SEGUNDOS = 60 * 60; // 1 hora
+const EXPIRACION_SEGUNDOS = 60 * 60;
 
-// Obtener la clave secreta desde las variables de entorno
 function obtenerSecret() {
   const secret = process.env.JWT_SECRET;
 
@@ -19,22 +18,18 @@ function obtenerSecret() {
   return secret;
 }
 
-// Validar la configuración JWT al iniciar el servidor
 function validarConfiguracionJwt() {
   obtenerSecret();
 }
 
-// Codificar información en Base64URL
 function codificar(objeto) {
   return Buffer.from(JSON.stringify(objeto)).toString("base64url");
 }
 
-// Decodificar información Base64URL
 function decodificar(valor) {
   return Buffer.from(valor, "base64url");
 }
 
-// Firmar el contenido utilizando HMAC SHA-256
 function firmar(contenido) {
   return createHmac("sha256", obtenerSecret()).update(contenido).digest();
 }
@@ -43,7 +38,6 @@ function tokenInvalido() {
   return new AppError("Token de autenticación inválido", 401);
 }
 
-// Generar JWT
 function generarToken(payload) {
   const ahora = Math.floor(Date.now() / 1000);
 

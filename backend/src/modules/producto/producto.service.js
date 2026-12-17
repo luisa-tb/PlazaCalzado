@@ -82,6 +82,188 @@ async function listarProductos() {
   return productoRepository.listarProductos();
 }
 
+async function listarProductosPublicados() {
+  const filas = await productoRepository.listarProductosPublicados();
+
+  if (!filas || filas.length === 0) {
+    return [];
+  }
+
+  const productosMap = new Map();
+
+  for (const fila of filas) {
+    if (productosMap.has(fila.idProducto)) {
+      const productoExistente = productosMap.get(fila.idProducto);
+      const tallaYaAgregada = productoExistente.tallas.some(
+        (item) => item.talla === fila.talla,
+      );
+
+      if (!tallaYaAgregada) {
+        productoExistente.tallas.push({
+          talla: fila.talla,
+          stock: fila.stock,
+        });
+      }
+    } else {
+      productosMap.set(fila.idProducto, {
+        idProducto: fila.idProducto,
+        nombre: fila.nombre,
+        descripcion: fila.descripcion,
+        precio: fila.precio,
+        imagen: fila.imagen,
+        tallas: [
+          {
+            talla: fila.talla,
+            stock: fila.stock,
+          },
+        ],
+      });
+    }
+  }
+
+  return Array.from(productosMap.values());
+}
+
+const MAX_LONGITUD_NOMBRE_BUSQUEDA = 100;
+
+function normalizarNombreBusqueda(nombre) {
+  if (nombre === undefined || nombre === null) {
+    return null;
+  }
+
+  if (typeof nombre !== "string") {
+    throw new AppError("El nombre de búsqueda debe ser un texto válido", 400);
+  }
+
+  const nombreNormalizado = nombre.trim().toLowerCase();
+  if (!nombreNormalizado) {
+    return null;
+  }
+
+  if (nombreNormalizado.length > MAX_LONGITUD_NOMBRE_BUSQUEDA) {
+    throw new AppError(
+      "El nombre de búsqueda no puede superar los 100 caracteres",
+      400,
+    );
+  }
+
+  return nombreNormalizado;
+}
+
+function parsearIdPositivo(valor, mensajeError) {
+  if (typeof valor === "number") {
+    if (Number.isInteger(valor) && valor > 0) {
+      return valor;
+    }
+    throw new AppError(mensajeError, 400);
+  }
+
+  if (typeof valor === "string") {
+    const limpio = valor.trim();
+    if (/^\d+$/.test(limpio)) {
+      const id = Number(limpio);
+      if (Number.isSafeInteger(id) && id > 0) {
+        return id;
+      }
+    }
+  }
+
+  throw new AppError(mensajeError, 400);
+}
+
+function normalizarIdCategoria(idCategoria) {
+  if (idCategoria === undefined || idCategoria === null) {
+    return null;
+  }
+
+  return parsearIdPositivo(
+    idCategoria,
+    "El identificador de categoría no es válido",
+  );
+}
+
+function normalizarMarcas(marcas) {
+  if (marcas === undefined || marcas === null) {
+    return [];
+  }
+
+  const lista = Array.isArray(marcas) ? marcas : [marcas];
+  if (lista.length === 0) {
+    return [];
+  }
+
+  const idsValidos = lista.map((id) =>
+    parsearIdPositivo(id, "El identificador de marca no es válido"),
+  );
+
+  return [...new Set(idsValidos)];
+}
+
+async function buscarProductosPublicados(criterios = {}) {
+  const {
+    nombre,
+    idCategoria,
+    categoria,
+    marcas,
+    idMarca,
+    marca,
+  } = criterios && typeof criterios === "object" ? criterios : {};
+
+  const categoriaEntrada = idCategoria !== undefined ? idCategoria : categoria;
+  const marcasEntrada =
+    marcas !== undefined
+      ? marcas
+      : idMarca !== undefined
+        ? idMarca
+        : marca;
+
+  const nombreNormalizado = normalizarNombreBusqueda(nombre);
+  const idCategoriaValido = normalizarIdCategoria(categoriaEntrada);
+  const marcasValidas = normalizarMarcas(marcasEntrada);
+
+  const validaciones = [];
+
+  if (idCategoriaValido !== null) {
+    validaciones.push(
+      productoRepository.existeCategoria(idCategoriaValido).then((existe) => {
+        if (!existe) {
+          throw new AppError("La categoría especificada no existe", 404);
+        }
+      }),
+    );
+  }
+
+  for (const idMarcaValido of marcasValidas) {
+    validaciones.push(
+      productoRepository.existeMarca(idMarcaValido).then((existe) => {
+        if (!existe) {
+          throw new AppError("La marca especificada no existe", 404);
+        }
+      }),
+    );
+  }
+
+  if (validaciones.length > 0) {
+    await Promise.all(validaciones);
+  }
+
+  const filtrosActivos = {};
+  if (nombreNormalizado !== null) {
+    filtrosActivos.nombre = nombreNormalizado;
+  }
+  if (idCategoriaValido !== null) {
+    filtrosActivos.idCategoria = idCategoriaValido;
+  }
+  if (marcasValidas.length > 0) {
+    filtrosActivos.marcas = marcasValidas;
+  }
+
+  const productos =
+    await productoRepository.buscarProductosPublicados(filtrosActivos);
+
+  return Array.isArray(productos) ? productos : [];
+}
+
 async function obtenerProducto(idProducto) {
   const producto = await productoRepository.obtenerPorId(idProducto);
   if (!producto) {
@@ -115,6 +297,8 @@ async function eliminarProducto(idProducto) {
 export {
   publicarProducto,
   listarProductos,
+  listarProductosPublicados,
+  buscarProductosPublicados,
   obtenerProducto,
   editarProducto,
   eliminarProducto,

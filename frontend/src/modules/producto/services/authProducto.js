@@ -3,9 +3,10 @@ import { getToken } from "../../usuario/services/authService";
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
 
 function encabezados() {
+  const token = getToken();
   return {
     "Content-Type": "application/json",
-    Authorization: `Bearer ${getToken()}`,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
 
@@ -25,8 +26,10 @@ async function leerRespuesta(response, mensajePorDefecto) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    if (response.status === 401) {
-      throw new Error("No tienes permiso para realizar esta accion.");
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(
+        data.mensaje || "No tienes permiso para realizar esta accion.",
+      );
     }
     if (response.status === 409) {
       throw new Error("Ya existe un producto con ese nombre y esa marca.");
@@ -53,8 +56,63 @@ export async function listarProductos() {
     headers: encabezados(),
   });
 
-  const data = await leerRespuesta(response, "No se pudieron cargar los productos.");
+  const data = await leerRespuesta(
+    response,
+    "No se pudieron cargar los productos.",
+  );
   return data.productos ?? [];
+}
+
+export async function listarproductospublicados() {
+  const response = await fetch(`${API_URL}/productos/publicados`, {
+    method: "GET",
+    headers: encabezados(),
+  });
+  const data = await leerRespuesta(
+    response,
+    "No se pudieron cargar los productos.",
+  );
+  return Array.isArray(data) ? data : (data.productos ?? []);
+}
+
+export async function buscarProductosPublicados({
+  nombre,
+  idCategoria,
+  marcas,
+} = {}) {
+  const params = new URLSearchParams();
+
+  if (typeof nombre === "string" && nombre.trim() !== "") {
+    params.set("nombre", nombre.trim());
+  }
+
+  if (idCategoria !== undefined && idCategoria !== null && idCategoria !== "") {
+    params.set("idCategoria", String(idCategoria));
+  }
+
+  const listaMarcas = (Array.isArray(marcas) ? marcas : [marcas]).filter(
+    (id) => id !== undefined && id !== null && id !== "",
+  );
+
+  for (const idMarca of listaMarcas) {
+    params.append("marcas", String(idMarca));
+  }
+
+  const queryString = params.toString();
+  const url = queryString
+    ? `${API_URL}/productos/publicados/buscar?${queryString}`
+    : `${API_URL}/productos/publicados/buscar`;
+
+  const response = await fetch(url, {
+    method: "GET",
+    headers: encabezados(),
+  });
+
+  const data = await leerRespuesta(
+    response,
+    "No se pudieron buscar los productos.",
+  );
+  return Array.isArray(data) ? data : (data.productos ?? []);
 }
 
 export async function obtenerProducto(idProducto) {

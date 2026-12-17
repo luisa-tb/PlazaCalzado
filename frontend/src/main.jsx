@@ -1,16 +1,10 @@
-// import { StrictMode } from 'react'
-// import { createRoot } from 'react-dom/client'
-// import './index.css'
-// import App from './App.jsx'
-
-// createRoot(document.getElementById('root')).render(
-//   <StrictMode>
-//     <App />
-//   </StrictMode>,
-// )
-
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { NotificationProvider } from "./shared/context/notificacioncontext";
 import "./index.css";
 
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <NotificationProvider>
+    <App />
+  </NotificationProvider>,
+);

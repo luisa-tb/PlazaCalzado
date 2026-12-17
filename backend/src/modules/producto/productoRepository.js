@@ -68,6 +68,69 @@ export async function listarProductos() {
   return filas;
 }
 
+export async function listarProductosPublicados() {
+  const [filas] = await pool.execute(
+    `SELECT
+       p.idProducto,
+       p.nombre,
+       p.descripcion,
+       p.precio,
+       i.urlImagen AS imagen,
+       t.numerodetalla AS talla,
+       pt.stock
+     FROM Producto p
+     LEFT JOIN Imagen i ON i.idProducto = p.idProducto
+     INNER JOIN ProductoTalla pt ON pt.idProducto = p.idProducto
+     INNER JOIN Talla t ON t.idTalla = pt.idTalla
+     WHERE p.estado = 'publicado'
+       AND pt.stock > 0
+     ORDER BY p.idProducto DESC, i.idImagen ASC, t.numerodetalla ASC`,
+  );
+  return filas;
+}
+
+export async function buscarProductosPublicados({
+  nombre,
+  idCategoria,
+  marcas,
+} = {}) {
+  const condiciones = ["estado = 'publicado'"];
+  const parametros = [];
+
+  if (typeof nombre === "string" && nombre.trim() !== "") {
+    condiciones.push("nombre LIKE ?");
+    parametros.push(`%${nombre.trim()}%`);
+  }
+
+  if (idCategoria !== undefined && idCategoria !== null && idCategoria !== "") {
+    condiciones.push("idCategoria = ?");
+    parametros.push(idCategoria);
+  }
+
+  const listaMarcas = (Array.isArray(marcas) ? marcas : [marcas]).filter(
+    (id) => id !== undefined && id !== null && id !== "",
+  );
+
+  if (listaMarcas.length > 0) {
+    const placeholders = listaMarcas.map(() => "?").join(", ");
+    condiciones.push(`idMarca IN (${placeholders})`);
+    parametros.push(...listaMarcas);
+  }
+
+  const [filas] = await pool.execute(
+    `SELECT
+       idProducto,
+       nombre,
+       idCategoria,
+       idMarca
+     FROM Producto
+     WHERE ${condiciones.join(" AND ")}
+     ORDER BY idProducto DESC`,
+    parametros,
+  );
+  return filas;
+}
+
 export async function obtenerPorId(idProducto) {
   const [productos] = await pool.execute(
     `SELECT

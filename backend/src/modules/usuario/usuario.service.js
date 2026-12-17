@@ -1,9 +1,71 @@
 import bcrypt from "bcrypt";
 import AppError from "../../shared/errors/apperrors.js";
-import { buscarPorEmail } from "./usuario.repository.js";
+import { buscarPorEmail, crearUsuario } from "./usuario.repository.js";
 import { generarToken } from "../../shared/utils/jwt.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const BCRYPT_SALT_ROUNDS = 12;
+const BCRYPT_MAX_BYTES = 72;
+
+export async function registroUsuario({
+  nombre,
+  apellido,
+  email,
+  password,
+} = {}) {
+  if (
+    typeof nombre !== "string" ||
+    typeof apellido !== "string" ||
+    typeof email !== "string" ||
+    typeof password !== "string"
+  ) {
+    throw new AppError("Todos los campos son obligatorios", 400);
+  }
+
+  const nombreLimpio = nombre.trim();
+  const apellidoLimpio = apellido.trim();
+  const emailLimpio = email.trim().toLowerCase();
+
+  if (!nombreLimpio || !apellidoLimpio || !emailLimpio || !password) {
+    throw new AppError("Todos los campos son obligatorios", 400);
+  }
+
+  // 2. Validar reglas de formato y contraseña
+  if (!EMAIL_REGEX.test(emailLimpio)) {
+    throw new AppError("El formato del email no es válido", 422);
+  }
+
+  if (Buffer.byteLength(password, "utf8") > BCRYPT_MAX_BYTES) {
+    throw new AppError(
+      "La contraseña supera el límite permitido por bcrypt",
+      422,
+    );
+  }
+
+  // 3. Verificar que el correo no esté registrado
+  const usuarioExistente = await buscarPorEmail(emailLimpio);
+  if (usuarioExistente) {
+    throw new AppError("Este usuario ya está registrado", 409);
+  }
+
+  // 4. Hashear contraseña y registrar como cliente
+  const hash = await bcrypt.hash(password, BCRYPT_SALT_ROUNDS);
+
+  try {
+    await crearUsuario({
+      nombre: nombreLimpio,
+      apellido: apellidoLimpio,
+      email: emailLimpio,
+      contrasena: hash,
+      rol: "cliente",
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      throw new AppError("El correo electrónico ya está registrado", 409);
+    }
+    throw error;
+  }
+}
 
 export async function iniciarSesion({ email, contrasena } = {}) {
   // 1. Validar datos de entrada

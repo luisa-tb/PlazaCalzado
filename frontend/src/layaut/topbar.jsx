@@ -4,8 +4,6 @@ export default function Topbar({ nombre }) {
       <span className="text-sm font-medium text-slate-900">
         Gestión de producto
       </span>
-
-      <span className="text-xs font-medium text-slate-900">Hola,{nombre}</span>
     </header>
   );
 }
